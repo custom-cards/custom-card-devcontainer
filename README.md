@@ -76,6 +76,9 @@ docker run --rm -it \
 | `HASS_CONFIG_DIR` | Home Assistant configuration directory used by `container` and `hassfest` | `/config` |
 | `LOVELACE_LOCAL_FILES` | Space-separated list of filenames in `$HASS_CONFIG_DIR/www/workspace` to register as Lovelace resources | Empty |
 | `LOVELACE_REMOTE_FILES` | Space-separated list of full URLs for remotely served Lovelace resources (e.g. a local dev server) | Empty |
+| `HASSFEST_REF` | Home Assistant git tag or branch that `hassfest` validates against | The Home Assistant version installed in the image |
+| `HASSFEST_WORKSPACE` | Repository root that `hassfest` discovers integrations in | `$HASS_CONFIG_DIR/www/workspace` |
+| `HASSFEST_CORE_PATH` | Where the Home Assistant source for `hassfest` is cloned | `/usr/src/homeassistant` |
 
 ### HASS_CONFIG_DIR
 
@@ -119,9 +122,11 @@ If you are also developing a custom integration, you can validate it with:
 hassfest
 ```
 
-This will clone the Home Assistant source on first run (into `/usr/src/homeassistant`), install the `hassfest` package and its CI-only dependencies into the Home Assistant venv, and run `hassfest` validation against any integrations found in `$HASS_CONFIG_DIR/custom_components`.
+This clones the Home Assistant source on first run (into `/usr/src/homeassistant`), installs the `hassfest` package and its CI-only dependencies into the Home Assistant venv, and validates the integrations it finds. It looks in the same places as the official action: a workspace root that is an integration, and `custom_components/<domain>/manifest.json` in both the workspace and `$HASS_CONFIG_DIR`.
 
-In CI, prefer the official [hassfest action](https://github.com/home-assistant/actions/tree/master/hassfest):
+It validates against the Home Assistant version in the image, so a core branch that has moved on does not fail an integration you released against an older version. Set `HASSFEST_REF` to use another tag or branch; the source is re-cloned when the ref changes. Nothing is cloned when there is nothing to validate.
+
+In CI, prefer the official [hassfest action](https://github.com/home-assistant/actions/tree/master/hassfest). The Marketplace catalog requires it for integrations, together with the HACS action:
 
 ```yaml
 - uses: home-assistant/actions/hassfest@master
