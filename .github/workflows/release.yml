@@ -17,6 +17,9 @@ jobs:
       contents: read
 
     steps:
+      - name: Set git default branch
+        run: git config --global init.defaultBranch main
+
       - name: Checkout
         uses: actions/checkout@v7
 
@@ -45,6 +48,9 @@ jobs:
       packages: write
 
     steps:
+      - name: Set git default branch
+        run: git config --global init.defaultBranch main
+
       - name: Checkout
         uses: actions/checkout@v7
 
@@ -72,7 +78,7 @@ jobs:
 
       - name: Extract Docker metadata
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
