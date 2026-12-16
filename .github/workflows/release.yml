@@ -24,7 +24,7 @@ jobs:
         uses: docker/setup-buildx-action@v4
 
       - name: Build image for testing
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           load: true
@@ -82,7 +82,7 @@ jobs:
             type=raw,value=beta,enable=${{ steps.prerelease.outputs.is_prerelease == 'true' }}
 
       - name: Build and push
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           push: true
