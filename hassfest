@@ -1,11 +1,26 @@
 #!/bin/bash
 
+# Keep the Home Assistant venv on PATH so `python3` and `uv` resolve to it.
+export PATH="${VIRTUAL_ENV:-/home/vscode/.local/ha-venv}/bin:${PATH}"
+
 HA_SRC="/usr/src/homeassistant"
 CONFIG_DIR="${HASS_CONFIG_DIR:-/config}"
 
 if [[ ! -d "${HA_SRC}" ]]; then
     echo "Cloning Home Assistant source for hassfest validation..."
     git clone --depth 1 https://github.com/home-assistant/core.git "${HA_SRC}"
+fi
+
+# hassfest ships as a package inside the core checkout, and the wrapper in
+# script/hassfest needs a few CI-only dependencies that Home Assistant itself
+# does not pull in. Install them into the venv once.
+if ! python3 -c "import hassfest" >/dev/null 2>&1; then
+    echo "Installing hassfest and its CI-only dependencies..."
+    uv pip install --no-deps --config-settings editable_mode=compat -e "${HA_SRC}/packages/hassfest"
+    uv pip install \
+        "pipdeptree==$(awk -F'==' '/^pipdeptree==/{print $2}' "${HA_SRC}/requirements_test.txt")" \
+        "tqdm==$(awk -F'==' '/^tqdm==/{print $2}' "${HA_SRC}/requirements_test.txt")" \
+        "ruff==$(awk -F'==' '/^ruff==/{print $2}' "${HA_SRC}/requirements_test_pre_commit.txt")"
 fi
 
 if [[ ! -d "${CONFIG_DIR}/custom_components" ]]; then

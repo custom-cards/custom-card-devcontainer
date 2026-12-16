@@ -34,42 +34,6 @@ function bypass_onboarding() {
 EOF
 }
 
-function install_hacs() {
-    local hacs_dir="${CONFIG_DIR}/custom_components/hacs"
-    local hacs_manifest="${hacs_dir}/manifest.json"
-
-    echo "Checking HACS version..."
-    local latest_version
-    latest_version=$(curl -sf "https://api.github.com/repos/hacs/integration/releases/latest" \
-        | python3 -c "import sys, json; print(json.load(sys.stdin)['tag_name'])" 2>/dev/null || true)
-
-    if [[ -z "${latest_version}" ]]; then
-        echo "Warning: Could not determine latest HACS version (network issue or API rate limit). Installing via get.hacs.xyz..."
-        # get.hacs.xyz looks for configuration.yaml in the current directory
-        (cd "${CONFIG_DIR}" && curl -sfSL https://get.hacs.xyz | bash -)
-        return
-    fi
-
-    if [[ -f "${hacs_manifest}" ]]; then
-        local installed_version
-        installed_version=$(python3 -c "import json; print(json.load(open('${hacs_manifest}'))['version'])" 2>/dev/null || true)
-        if [[ "${installed_version}" == "${latest_version}" ]]; then
-            echo "HACS ${installed_version} is already up to date, skipping download"
-            return
-        fi
-        echo "Updating HACS from ${installed_version} to ${latest_version}"
-    else
-        echo "Installing HACS ${latest_version}"
-    fi
-
-    mkdir -p "${hacs_dir}"
-    curl -sL "https://github.com/hacs/integration/releases/download/${latest_version}/hacs.zip" \
-        -o /tmp/hacs.zip
-    unzip -oq /tmp/hacs.zip -d "${hacs_dir}"
-    rm -f /tmp/hacs.zip
-    echo "HACS ${latest_version} installed"
-}
-
 function install_lovelace_resources() {
     local resources=()
 
@@ -107,7 +71,6 @@ function setup() {
     ensure_hass_config
     create_hass_user
     bypass_onboarding
-    install_hacs
     install_lovelace_resources
 }
 

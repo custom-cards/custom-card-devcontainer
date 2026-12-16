@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/devcontainers/python:1-3.13
+FROM mcr.microsoft.com/devcontainers/python:3-3.14-bookworm
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
@@ -22,7 +22,6 @@ RUN rm -f /etc/apt/sources.list.d/yarn.list \
         libatlas-base-dev \
         git \
         libpcap-dev \
-        unzip \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* \
     && source /usr/local/share/nvm/nvm.sh \
