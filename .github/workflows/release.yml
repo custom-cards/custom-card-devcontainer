@@ -10,8 +10,35 @@ env:
   IMAGE_NAME: ${{ github.repository }}
 
 jobs:
+  smoke:
+    name: Smoke test image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build image for testing
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          push: false
+          tags: custom-card-devcontainer:smoke
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Run smoke tests
+        run: ./test/smoke.sh custom-card-devcontainer:smoke
+
   build-and-push:
     name: Build and push Docker image
+    needs: smoke
     runs-on: ubuntu-latest
     permissions:
       contents: read

@@ -4,12 +4,16 @@ A devcontainer for developing and testing Home Assistant custom cards.
 
 ## Features
 
-- Latest Home Assistant installed from PyPI
-- [HACS](https://hacs.xyz) installed automatically (skipped if already up to date)
+- Latest Home Assistant installed from PyPI (2026.11 or newer, on Python 3.14)
+- The built-in [Marketplace](https://www.hacs.xyz/docs/marketplace/) — HACS is no longer installed as a custom integration
 - Node.js LTS via nvm for building and bundling cards
 - Fast Python dependency installation via [uv](https://github.com/astral-sh/uv)
 - go2rtc for full Home Assistant media support
 - Compatible with GitHub Codespaces and VS Code Dev Containers
+
+## Home Assistant Marketplace
+
+Home Assistant 2026.11 ships HACS as the built-in Marketplace integration, and blocks the HACS custom integration on that version and newer. The container therefore no longer installs HACS; the Marketplace is available out of the box under **Settings** > **Marketplace**.
 
 ## Usage
 
@@ -104,7 +108,7 @@ LOVELACE_REMOTE_FILES="http://localhost:5000/my-card.js http://localhost:5001/ot
 | Command | Description |
 |---------|-------------|
 | `container` | Set up Home Assistant and launch it |
-| `container setup` | Perform setup (config, user, HACS, Lovelace resources) without launching |
+| `container setup` | Perform setup (config, user, Lovelace resources) without launching |
 | `container launch` | Launch Home Assistant with `hass -c $HASS_CONFIG_DIR -v` |
 
 ## hassfest
@@ -115,4 +119,14 @@ If you are also developing a custom integration, you can validate it with:
 hassfest
 ```
 
-This will clone the Home Assistant source on first run (into `/usr/src/homeassistant`) and run `hassfest` validation against any integrations found in `$HASS_CONFIG_DIR/custom_components`.
+This will clone the Home Assistant source on first run (into `/usr/src/homeassistant`), install the `hassfest` package and its CI-only dependencies into the Home Assistant venv, and run `hassfest` validation against any integrations found in `$HASS_CONFIG_DIR/custom_components`.
+
+In CI, prefer the official [hassfest action](https://github.com/home-assistant/actions/tree/master/hassfest):
+
+```yaml
+- uses: home-assistant/actions/hassfest@master
+```
+
+## Testing
+
+`test/smoke.sh <image>` runs the smoke tests against a built image (Python and Home Assistant versions, built-in Marketplace, `container setup`, and configuration validation). The build and release workflows run it before an image is published.
