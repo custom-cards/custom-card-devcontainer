@@ -3,12 +3,57 @@
 # Keep the Home Assistant venv on PATH so `python3` and `uv` resolve to it.
 export PATH="${VIRTUAL_ENV:-/home/vscode/.local/ha-venv}/bin:${PATH}"
 
-HA_SRC="/usr/src/homeassistant"
+HA_SRC="${HASSFEST_CORE_PATH:-/usr/src/homeassistant}"
 CONFIG_DIR="${HASS_CONFIG_DIR:-/config}"
+WORKSPACE_DIR="${HASSFEST_WORKSPACE:-${CONFIG_DIR}/www/workspace}"
+
+# Discover the same layouts as the official hassfest action: a repository
+# root that is an integration, and custom_components/<domain>/manifest.json.
+integrations=()
+
+if [[ -f "${WORKSPACE_DIR}/manifest.json" ]]; then
+    integrations+=("${WORKSPACE_DIR}")
+fi
+
+for root in "${WORKSPACE_DIR}" "${CONFIG_DIR}"; do
+    [[ -d "${root}/custom_components" ]] || continue
+    while IFS= read -r manifest; do
+        integrations+=("${manifest%/manifest.json}")
+    done < <(find "${root}/custom_components" -mindepth 2 -maxdepth 2 -name manifest.json)
+done
+
+if [[ ${#integrations[@]} -eq 0 ]]; then
+    echo "No integrations found in ${WORKSPACE_DIR} or ${CONFIG_DIR}/custom_components, nothing to validate."
+    exit 0
+fi
+
+# Validate against the Home Assistant version in this container unless told
+# otherwise, so a core branch that moved on does not fail a released integration.
+HA_VERSION=$(python3 -c "from homeassistant.const import __version__; print(__version__)" 2>/dev/null || true)
+HASSFEST_REF="${HASSFEST_REF:-${HA_VERSION:-dev}}"
+
+clone_core() {
+    rm -rf "${HA_SRC}"
+    echo "Cloning Home Assistant ${1} for hassfest validation..."
+    git clone --depth 1 --branch "${1}" https://github.com/home-assistant/core.git "${HA_SRC}"
+}
+
+if [[ -d "${HA_SRC}" ]]; then
+    current_ref=""
+    [[ -f "${HA_SRC}/.hassfest-ref" ]] && current_ref=$(cat "${HA_SRC}/.hassfest-ref")
+    if [[ "${current_ref}" != "${HASSFEST_REF}" ]]; then
+        echo "Home Assistant source is at '${current_ref:-unknown}', re-cloning ${HASSFEST_REF}..."
+        rm -rf "${HA_SRC}"
+    fi
+fi
 
 if [[ ! -d "${HA_SRC}" ]]; then
-    echo "Cloning Home Assistant source for hassfest validation..."
-    git clone --depth 1 https://github.com/home-assistant/core.git "${HA_SRC}"
+    if ! clone_core "${HASSFEST_REF}"; then
+        echo "Could not check out ${HASSFEST_REF}, falling back to dev"
+        HASSFEST_REF="dev"
+        clone_core dev || exit 1
+    fi
+    echo "${HASSFEST_REF}" > "${HA_SRC}/.hassfest-ref"
 fi
 
 # hassfest ships as a package inside the core checkout, and the wrapper in
@@ -23,13 +68,12 @@ if ! python3 -c "import hassfest" >/dev/null 2>&1; then
         "ruff==$(awk -F'==' '/^ruff==/{print $2}' "${HA_SRC}/requirements_test_pre_commit.txt")"
 fi
 
-if [[ ! -d "${CONFIG_DIR}/custom_components" ]]; then
-    echo "No custom_components directory found at ${CONFIG_DIR}/custom_components, nothing to validate."
-    exit 0
-fi
+cd "${HA_SRC}" || exit 1
 
-cd "${HA_SRC}"
-for integration in $(find "${CONFIG_DIR}/custom_components" -mindepth 1 -maxdepth 1 -type d); do
+args=()
+for integration in "${integrations[@]}"; do
     echo "Validating ${integration}..."
-    python3 -m script.hassfest --action validate --integration-path "${integration}"
+    args+=(--integration-path "${integration}")
 done
+
+python3 -m script.hassfest --action validate "${args[@]}"
