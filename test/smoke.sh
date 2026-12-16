@@ -12,23 +12,27 @@ fail() {
     exit 1
 }
 
+# A login shell resets PATH and hides the Home Assistant venv, so use a plain
+# shell and put the venv first explicitly.
 run() {
-    docker run --rm --entrypoint bash "${IMAGE}" -lc "$1"
+    docker run --rm --entrypoint bash "${IMAGE}" -c "set -euo pipefail
+export PATH=\"\${VIRTUAL_ENV:-/home/vscode/.local/ha-venv}/bin:\${PATH}\"
+$1"
 }
 
 echo "==> Python 3.14"
 run 'python3 --version' | grep -qE '^Python 3\.14\.' || fail "expected Python 3.14"
 
 echo "==> Home Assistant >= ${MIN_HA_VERSION}"
-run "python3 - <<'PY'
+run "python3 - '${MIN_HA_VERSION}' <<'PY'
 import sys
 from awesomeversion import AwesomeVersion
 from homeassistant.const import __version__
 
-if AwesomeVersion(__version__) < AwesomeVersion('${MIN_HA_VERSION}'):
-    print(f'Home Assistant {__version__} is older than ${MIN_HA_VERSION}')
-    sys.exit(1)
-print(f'Home Assistant {__version__}')
+minimum = AwesomeVersion(sys.argv[1])
+current = AwesomeVersion(__version__)
+print(f'Home Assistant {current}')
+sys.exit(0 if current >= minimum else 1)
 PY" || fail "Home Assistant is older than ${MIN_HA_VERSION}"
 
 echo "==> Marketplace ships with Home Assistant"
@@ -43,8 +47,7 @@ echo "==> Scripts are valid"
 run 'bash -n /usr/local/bin/container && bash -n /usr/local/bin/hassfest' || fail "script syntax"
 
 echo "==> container setup"
-run 'set -euo pipefail
-export HASS_CONFIG_DIR=/tmp/ha
+run 'export HASS_CONFIG_DIR=/tmp/ha
 export LOVELACE_LOCAL_FILES="my-card.js"
 container setup
 test -f "${HASS_CONFIG_DIR}/.storage/onboarding"
