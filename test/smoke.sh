@@ -39,8 +39,9 @@ echo "==> Marketplace ships with Home Assistant"
 run 'test -d "$(python3 -c "import homeassistant, os; print(os.path.dirname(homeassistant.__file__))")/components/marketplace"' \
     || fail "built-in Marketplace integration not found"
 
-echo "==> Node.js and go2rtc"
-run 'node --version' | grep -qE '^v[0-9]+\.' || fail "node not on PATH"
+echo "==> Node.js, npm and go2rtc"
+run 'node --version' | grep -qE '^v26\.' || fail "expected Node.js 26"
+run 'npm --version' | grep -qE '^12\.' || fail "expected npm 12"
 run 'command -v go2rtc >/dev/null' || fail "go2rtc missing"
 
 echo "==> Scripts are valid"

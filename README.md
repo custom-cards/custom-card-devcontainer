@@ -6,7 +6,7 @@ A devcontainer for developing and testing Home Assistant custom cards.
 
 - Latest Home Assistant installed from PyPI (2026.11 or newer, on Python 3.14)
 - The built-in [Marketplace](https://www.hacs.xyz/docs/marketplace/) — HACS is no longer installed as a custom integration
-- Node.js LTS via nvm for building and bundling cards
+- Node.js 26 LTS, npm 12 and corepack via nvm for building and bundling cards, pinned in the `Dockerfile`
 - Fast Python dependency installation via [uv](https://github.com/astral-sh/uv)
 - go2rtc for full Home Assistant media support
 - Compatible with GitHub Codespaces and VS Code Dev Containers

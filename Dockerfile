@@ -1,5 +1,10 @@
 FROM mcr.microsoft.com/devcontainers/python:3-3.14-bookworm
 
+# Pinned so a rebuild does not silently change the toolchain; bump deliberately.
+ARG NODE_VERSION=26.15.0
+ARG NPM_VERSION=12.2.3
+ARG COREPACK_VERSION=0.37.0
+
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 RUN rm -f /etc/apt/sources.list.d/yarn.list \
@@ -25,17 +30,20 @@ RUN rm -f /etc/apt/sources.list.d/yarn.list \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* \
     && source /usr/local/share/nvm/nvm.sh \
-    && nvm install --lts \
+    && nvm install "${NODE_VERSION}" \
+    # The bundled npm prints an update notice on every build; install the
+    # current major so the build stays quiet
+    && npm install -g "npm@${NPM_VERSION}" \
     # Node.js 25+ no longer bundles corepack; install it so projects pinning
     # "packageManager" (e.g. yarn 4) keep working
-    && npm install -g corepack \
+    && npm install -g "corepack@${COREPACK_VERSION}" \
     && corepack enable \
     # nvm installed Node as root; let the nvm group (which includes vscode)
     # write to it so `npm install -g` and `corepack enable` work as vscode
     && chgrp -R nvm "${NVM_DIR}" \
     && chmod -R g+rwX "${NVM_DIR}" \
     && find "${NVM_DIR}" -type d -exec chmod g+s {} + \
-    && pip install --upgrade wheel pip uv
+    && pip install --root-user-action=ignore --upgrade wheel pip uv
 
 COPY --from=ghcr.io/alexxit/go2rtc:latest /usr/local/bin/go2rtc /bin/go2rtc
 
